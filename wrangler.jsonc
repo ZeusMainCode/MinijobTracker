@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Muss mit dem Namen des Workers in Cloudflare übereinstimmen.
+  "name": "minijob-tracker",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  // Cloudflare legt DNS-Eintrag und Zertifikat beim ersten Deploy selbst an.
+  "routes": [{ "pattern": "minijob.janwalcker.de", "custom_domain": true }]
+}
