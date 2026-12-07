@@ -1,12 +1,23 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   // Muss mit dem Namen des Workers in Cloudflare übereinstimmen.
-  "name": "minijob-tracker",
+  "name": "minijobtracker",
+  "main": "./worker/index.ts",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   },
-  // Cloudflare legt DNS-Eintrag und Zertifikat beim ersten Deploy selbst an.
-  "routes": [{ "pattern": "minijob.janwalcker.de", "custom_domain": true }]
+  // Ohne ID: Cloudflare legt die Datenbank beim ersten Deploy an, fest in der EU.
+  "d1_databases": [{ "binding": "DB", "database_name": "minijobtracker", "jurisdiction": "eu" }],
+  // Cloudflare Access. Beide Werte sind nicht geheim. Solange sie leer sind, lehnt die API alles ab.
+  "vars": {
+    "ACCESS_TEAM_URL": "",
+    "ACCESS_AUD": ""
+  },
+  // Nur über die eigene Domain erreichbar. DNS-Eintrag und Zertifikat legt Cloudflare selbst an.
+  "routes": [{ "pattern": "minijob.janwalcker.de", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false
 }

@@ -5,9 +5,11 @@ interface Props {
   settings: AppSettings;
   onSave: (s: AppSettings) => void;
   onClose: () => void;
+  onExport: () => void;
+  onImport: (file: File) => void;
 }
 
-export default function SettingsModal({ settings, onSave, onClose }: Props) {
+export default function SettingsModal({ settings, onSave, onClose, onExport, onImport }: Props) {
   const [rate, setRate] = useState(String(settings.hourlyRate).replace(".", ","));
   const [limit, setLimit] = useState(String(settings.minijobLimit).replace(".", ","));
   const [err, setErr] = useState("");
@@ -37,6 +39,14 @@ export default function SettingsModal({ settings, onSave, onClose }: Props) {
         <div className="modal-actions">
           <button className="btn btn-primary">Speichern</button>
           <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
+        </div>
+        <div className="modal-actions backup">
+          <button type="button" className="btn btn-ghost" onClick={onExport}>Exportieren</button>
+          <label className="btn btn-ghost">
+            Importieren
+            <input type="file" accept=".json,application/json" className="file-input"
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onImport(f); }} />
+          </label>
         </div>
       </form>
     </div>

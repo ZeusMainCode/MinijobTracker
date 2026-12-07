@@ -1,44 +1,46 @@
-import { supabase } from "./lib/supabase";
 import type { AppSettings, MinijobData, WorkEntry } from "./types";
+import { todayISO } from "./utils";
 
-// Die Zeile in user_data gehört auch dem Workspace (Todos, Notizen, …).
-// Deshalb wird vor jedem Speichern der aktuelle Stand gelesen und nur der Minijob-Teil geändert.
-type Row = Record<string, unknown> & { settings?: Partial<AppSettings>; entries?: WorkEntry[] };
-
-async function readRow(): Promise<{ userId: string; row: Row }> {
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error("Nicht angemeldet");
-  const userId = session.user.id;
-  const { data, error } = await supabase.from("user_data").select("data").eq("user_id", userId).maybeSingle();
-  // Bei Fehlern nie mit leeren Daten weitermachen, sonst überschreibt das nächste Speichern alles.
-  if (error) throw error;
-  return { userId, row: (data?.data ?? {}) as Row };
+export class ApiError extends Error {
+  kind: "login" | "setup" | "other";
+  constructor(kind: ApiError["kind"], message: string) {
+    super(message);
+    this.kind = kind;
+  }
 }
 
-export function toMinijob(raw: unknown): MinijobData {
-  const row = (raw ?? {}) as Row;
-  return {
-    settings: {
-      hourlyRate: row.settings?.hourlyRate ?? 13.9,
-      minijobLimit: row.settings?.minijobLimit ?? 603,
-    },
-    entries: Array.isArray(row.entries) ? row.entries : [],
-  };
-}
-
-export async function loadMinijob(): Promise<MinijobData> {
-  return toMinijob((await readRow()).row);
-}
-
-/** Wendet eine Änderung auf den aktuellen Stand in Supabase an und gibt das Ergebnis zurück. */
-export async function changeMinijob(change: (d: MinijobData) => MinijobData): Promise<MinijobData> {
-  const { userId, row } = await readRow();
-  const next = change(toMinijob(row));
-  const { error } = await supabase.from("user_data").upsert({
-    user_id: userId,
-    data: { ...row, settings: { ...row.settings, ...next.settings }, entries: next.entries },
-    updated_at: new Date().toISOString(),
+async function api(method: string, path: string, body?: unknown): Promise<MinijobData> {
+  const res = await fetch(`/api/${path}`, {
+    method,
+    redirect: "manual", // Abgelaufene Anmeldung: Access leitet zur Login-Seite um
+    headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (error) throw error;
-  return next;
+  if (res.type === "opaqueredirect" || res.status === 401 || res.status === 403) throw new ApiError("login", "Nicht angemeldet");
+  if (res.status === 503) throw new ApiError("setup", "Cloudflare Access fehlt");
+  if (!res.ok) throw new ApiError("other", `Fehler ${res.status}`);
+  return res.json();
+}
+
+export const loadData = () => api("GET", "data");
+export const saveEntry = (entry: WorkEntry) => api("PUT", "entry", entry);
+export const deleteEntry = (date: string) => api("DELETE", `entry/${date}`);
+export const saveSettings = (settings: AppSettings) => api("PUT", "settings", settings);
+export const importData = (data: MinijobData) => api("PUT", "import", data);
+
+export function exportFile(data: MinijobData) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `minijob-export-${todayISO()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Liest einen Export aus dem Tracker oder dem alten Workspace. Todos, Notizen usw. bleiben im Browser. */
+export async function readExport(file: File): Promise<MinijobData> {
+  const raw = JSON.parse(await file.text()) as Partial<MinijobData> | null;
+  if (!Array.isArray(raw?.entries) || !raw.settings) throw new Error("Kein Export");
+  const { hourlyRate, minijobLimit } = raw.settings;
+  return { entries: raw.entries, settings: { hourlyRate, minijobLimit } };
 }
