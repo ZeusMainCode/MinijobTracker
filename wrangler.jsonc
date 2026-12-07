@@ -13,8 +13,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "minijobtracker", "jurisdiction": "eu" }],
   // Cloudflare Access. Beide Werte sind nicht geheim. Solange sie leer sind, lehnt die API alles ab.
   "vars": {
-    "ACCESS_TEAM_URL": "",
-    "ACCESS_AUD": ""
+    "ACCESS_TEAM_URL": "https://janwalcker2.cloudflareaccess.com",
+    "ACCESS_AUD": "21b192f487afefdd7c2ff3e046db62b55faa99d56e36b353953145e43a498c2b"
   },
   // Nur über die eigene Domain erreichbar. DNS-Eintrag und Zertifikat legt Cloudflare selbst an.
   "routes": [{ "pattern": "minijob.janwalcker.de", "custom_domain": true }],
